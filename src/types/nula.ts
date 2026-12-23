@@ -178,6 +178,8 @@ export interface AppSettings {
   pin: PinConfig | null
   patientHeader: PatientHeader | null
   demoActive: boolean
+  dismissedInAppBanner: boolean
+  dismissedSafeCard: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -189,6 +191,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pin: null,
   patientHeader: null,
   demoActive: false,
+  dismissedInAppBanner: false,
+  dismissedSafeCard: false,
 }
 
 export interface BackupEnvelope {

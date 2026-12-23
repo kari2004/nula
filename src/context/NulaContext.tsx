@@ -10,9 +10,15 @@ import {
   getAllLogs,
   getAllSettings,
   putLog,
+  requestPersistentStorage,
   setSetting,
   wipeVault,
 } from '../lib/db'
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
 import { generatePcosDemoLogs } from '../lib/demo'
 import { DEFAULT_SETTINGS } from '../types/nula'
 import type {
@@ -56,6 +62,9 @@ export function NulaProvider({ children }: { children: ReactNode }) {
     ageOrDob: '',
     rememberOnDevice: false,
   })
+  const [installPromptEvent, setInstallPromptEvent] = useState<BeforeInstallPromptEvent | null>(
+    null,
+  )
 
   const toastTimerRef = useRef<number | null>(null)
   const saveTimersRef = useRef<Map<string, number>>(new Map())
@@ -97,6 +106,8 @@ export function NulaProvider({ children }: { children: ReactNode }) {
           pin: storedSettings.pin ?? null,
           patientHeader: storedSettings.patientHeader ?? null,
           demoActive: storedLogs.some((l) => l.isDemo) || Boolean(storedSettings.demoActive),
+          dismissedInAppBanner: Boolean(storedSettings.dismissedInAppBanner),
+          dismissedSafeCard: Boolean(storedSettings.dismissedSafeCard),
         }
         setLogs(storedLogs)
         setSettings(mergedSettings)
@@ -108,6 +119,7 @@ export function NulaProvider({ children }: { children: ReactNode }) {
         }
         const bytes = await estimateVaultBytes(storedLogs, mergedSettings)
         if (!cancelled) setVaultBytes(bytes)
+        void requestPersistentStorage()
       } catch {
         // Fallback smoothly in memory if storage is blocked
       } finally {
@@ -117,6 +129,23 @@ export function NulaProvider({ children }: { children: ReactNode }) {
     void load()
     return () => {
       cancelled = true
+    }
+  }, [])
+
+  // Capture Chrome/Android beforeinstallprompt for 1-tap Home Screen install
+  useEffect(() => {
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault()
+      setInstallPromptEvent(event as BeforeInstallPromptEvent)
+    }
+    const onInstalled = () => {
+      setInstallPromptEvent(null)
+    }
+    window.addEventListener('beforeinstallprompt', onBeforeInstall)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall)
+      window.removeEventListener('appinstalled', onInstalled)
     }
   }, [])
 
@@ -261,6 +290,7 @@ export function NulaProvider({ children }: { children: ReactNode }) {
 
       try {
         await putLog(saved)
+        void requestPersistentStorage()
         setSaveStatus('saved')
         if (savedIdleTimerRef.current) window.clearTimeout(savedIdleTimerRef.current)
         savedIdleTimerRef.current = window.setTimeout(() => setSaveStatus('idle'), 2600)
@@ -354,6 +384,33 @@ export function NulaProvider({ children }: { children: ReactNode }) {
     [showToast],
   )
 
+  const promptInstallApp = useCallback(async (): Promise<
+    'accepted' | 'dismissed' | 'unavailable'
+  > => {
+    if (!installPromptEvent) return 'unavailable'
+    try {
+      await installPromptEvent.prompt()
+      const choice = await installPromptEvent.userChoice
+      setInstallPromptEvent(null)
+      if (choice.outcome === 'accepted') {
+        showToast('Nula added to your Home Screen', 'sage')
+      }
+      return choice.outcome
+    } catch {
+      return 'unavailable'
+    }
+  }, [installPromptEvent, showToast])
+
+  const dismissInAppBanner = useCallback(async () => {
+    setSettings((prev) => ({ ...prev, dismissedInAppBanner: true }))
+    await setSetting('dismissedInAppBanner', true)
+  }, [])
+
+  const dismissSafeCard = useCallback(async () => {
+    setSettings((prev) => ({ ...prev, dismissedSafeCard: true }))
+    await setSetting('dismissedSafeCard', true)
+  }, [])
+
   const loadDemoData = useCallback(async () => {
     const demoLogs = generatePcosDemoLogs(todayKey())
     await bulkPutLogs(demoLogs)
@@ -362,7 +419,7 @@ export function NulaProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({ ...prev, demoActive: true }))
     await setSetting('demoActive', true)
     setSelectedDate(todayKey())
-    showToast('Loaded realistic PCOS sample (3 irregular cycles: 44d, 29d, 51d)', 'sage')
+    showToast('Loaded sample dataset (3 cycle gaps: 44d, 29d, 51d)', 'sage')
   }, [showToast])
 
   const clearDemoData = useCallback(async () => {
@@ -459,6 +516,10 @@ export function NulaProvider({ children }: { children: ReactNode }) {
       dismissToast,
       sessionPatientHeader,
       updatePatientHeader,
+      canPromptInstall: Boolean(installPromptEvent),
+      promptInstallApp,
+      dismissInAppBanner,
+      dismissSafeCard,
       upsertLog,
       checkInLog,
       getLogOrDraft,
@@ -492,6 +553,10 @@ export function NulaProvider({ children }: { children: ReactNode }) {
       dismissToast,
       sessionPatientHeader,
       updatePatientHeader,
+      installPromptEvent,
+      promptInstallApp,
+      dismissInAppBanner,
+      dismissSafeCard,
       upsertLog,
       checkInLog,
       getLogOrDraft,

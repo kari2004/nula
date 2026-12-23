@@ -10,6 +10,7 @@ import {
 import { useMemo, useState } from 'react'
 import { useNula } from '../context/useNula'
 import { computePatternSummary } from '../lib/analytics'
+import { formatCycleSpanLabel } from '../lib/cycles'
 import { formatMediumDate, formatShortDate, todayKey } from '../lib/dates'
 import { CLINICAL_DISCLAIMER } from '../types/nula'
 import type { RangeDays } from '../types/nula'
@@ -365,7 +366,7 @@ export function DoctorBriefView() {
           {/* Paper Summary Tiles */}
           <div className="mt-5">
             <h4 className="border-b border-[#f0dce4] pb-1 text-[10px] font-bold tracking-widest text-[#b83b67] uppercase">
-              Cycle Irregularity Summary
+              Cycle Gap Summary
             </h4>
             <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <div className="rounded-lg border border-[#f0dce4] p-2.5">
@@ -412,7 +413,7 @@ export function DoctorBriefView() {
                       <th className="px-2.5 py-1.5">Start</th>
                       <th className="px-2.5 py-1.5">Gap</th>
                       <th className="px-2.5 py-1.5">Bleed</th>
-                      <th className="px-2.5 py-1.5">Flag</th>
+                      <th className="px-2.5 py-1.5">Span</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -429,13 +430,7 @@ export function DoctorBriefView() {
                         </td>
                         <td className="px-2.5 py-1.5 font-mono">{c.bleedDays}d</td>
                         <td className="px-2.5 py-1.5 font-medium">
-                          {c.irregularityLabel === 'ongoing'
-                            ? 'Current'
-                            : c.irregularityLabel === 'short'
-                              ? 'Short (<21d)'
-                              : c.irregularityLabel === 'long'
-                                ? 'Long (>35d)'
-                                : '21–35d'}
+                          {formatCycleSpanLabel(c.irregularityLabel)}
                         </td>
                       </tr>
                     ))}

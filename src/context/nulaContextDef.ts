@@ -39,6 +39,10 @@ export interface NulaContextValue {
   /** Transient (memory-only) patient header when rememberOnDevice is false */
   sessionPatientHeader: PatientHeader
   updatePatientHeader: (header: PatientHeader) => Promise<void>
+  canPromptInstall: boolean
+  promptInstallApp: () => Promise<'accepted' | 'dismissed' | 'unavailable'>
+  dismissInAppBanner: () => Promise<void>
+  dismissSafeCard: () => Promise<void>
   upsertLog: (date: string, patch: Partial<Omit<DailyLog, 'date' | 'updatedAt'>>) => void
   checkInLog: (date: string) => Promise<DailyLog>
   getLogOrDraft: (date: string) => DailyLog

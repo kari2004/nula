@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DailyLog } from '../../types/nula'
-import { computeCycles, getCycleDayInfo } from '../cycles'
+import { computeCycles, formatCycleSpanLabel, getCycleDayInfo } from '../cycles'
 import { generatePcosDemoLogs } from '../demo'
 
 function makeLog(date: string, overrides: Partial<DailyLog> = {}): DailyLog {
@@ -119,5 +119,13 @@ describe('cycles engine', () => {
     expect(cycles[0].isIrregular).toBe(true)
     expect(cycles[1].isIrregular).toBe(false)
     expect(cycles[2].isIrregular).toBe(true)
+  })
+
+  it('formats objective, non-diagnostic cycle span labels', () => {
+    expect(formatCycleSpanLabel('long')).toBe('36+ day span')
+    expect(formatCycleSpanLabel('short')).toBe('Under 21d span')
+    expect(formatCycleSpanLabel('typical')).toBe('21–35d span')
+    expect(formatCycleSpanLabel('typical', { ascii: true })).toBe('21-35d span')
+    expect(formatCycleSpanLabel('ongoing')).toBe('Ongoing')
   })
 })

@@ -121,3 +121,22 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
+
+/**
+ * Safely asks the browser for persistent storage so IndexedDB is less likely
+ * to be evicted under storage pressure. Never throws on unsupported browsers.
+ */
+export async function requestPersistentStorage(): Promise<boolean> {
+  try {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.storage ||
+      typeof navigator.storage.persist !== 'function'
+    ) {
+      return false
+    }
+    return await navigator.storage.persist()
+  } catch {
+    return false
+  }
+}

@@ -27,6 +27,17 @@ export function classifyCycleGap(
   return { isIrregular: false, irregularityLabel: 'typical' }
 }
 
+/** Objective, descriptive diary-math span label (non-diagnostic). */
+export function formatCycleSpanLabel(
+  label: CycleRecord['irregularityLabel'],
+  options?: { ascii?: boolean },
+): string {
+  if (label === 'ongoing') return 'Ongoing'
+  if (label === 'short') return 'Under 21d span'
+  if (label === 'long') return '36+ day span'
+  return options?.ascii ? '21-35d span' : '21–35d span'
+}
+
 interface CycleStartMarker {
   date: string
   source: 'auto' | 'manual'

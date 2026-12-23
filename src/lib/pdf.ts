@@ -1,6 +1,7 @@
 import type { PDFFont, PDFPage, RGB } from 'pdf-lib'
 import { CLINICAL_DISCLAIMER } from '../types/nula'
 import type { DoctorQuestion, PatternSummary } from '../types/nula'
+import { formatCycleSpanLabel } from './cycles'
 import { formatMediumDate, formatShortDate } from './dates'
 
 export interface DoctorBriefPdfInput {
@@ -276,8 +277,8 @@ export async function generateDoctorBriefPdf(input: DoctorBriefPdfInput): Promis
 
   y -= headerHeight + 22
 
-  // --- 2. Cycle Irregularity Summary ---
-  drawSectionHeading('Cycle Irregularity Summary')
+  // --- 2. Cycle Gap Summary ---
+  drawSectionHeading('Cycle Gap Summary')
 
   const statBoxGap = 8
   const statBoxW = (CONTENT_W - statBoxGap * 3) / 4
@@ -351,7 +352,7 @@ export async function generateDoctorBriefPdf(input: DoctorBriefPdfInput): Promis
       height: 18,
       color: roseSoft,
     })
-    const headers = ['Cycle Start', 'Gap Length', 'Bleed Days', 'Pattern Flag', 'Source']
+    const headers = ['Cycle Start', 'Gap Length', 'Bleed Days', 'Span Note', 'Source']
     headers.forEach((h, i) => {
       page.drawText(h, { x: cols[i], y: y - 12.5, size: 7.8, font: fontBold, color: ink })
     })
@@ -359,14 +360,7 @@ export async function generateDoctorBriefPdf(input: DoctorBriefPdfInput): Promis
 
     for (const c of summary.cycles) {
       ensureSpace(19)
-      const flagText =
-        c.irregularityLabel === 'ongoing'
-          ? 'Current'
-          : c.irregularityLabel === 'short'
-            ? 'Short (<21d)'
-            : c.irregularityLabel === 'long'
-              ? 'Long (>35d)'
-              : '21-35d'
+      const flagText = formatCycleSpanLabel(c.irregularityLabel, { ascii: true })
 
       if (c.isIrregular) {
         page.drawRectangle({

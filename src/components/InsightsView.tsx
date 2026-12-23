@@ -10,6 +10,7 @@ import {
 import { useMemo, useState } from 'react'
 import { useNula } from '../context/useNula'
 import { computePatternSummary } from '../lib/analytics'
+import { formatCycleSpanLabel } from '../lib/cycles'
 import { formatMediumDate, formatShortDate, getDayNumber, todayKey } from '../lib/dates'
 import { FLOW_META } from '../types/nula'
 import type { DailyTrendPoint, RangeDays } from '../types/nula'
@@ -273,7 +274,7 @@ export function InsightsView() {
             Timeline &amp; Insights
           </h1>
           <p className="mt-0.5 text-xs text-[var(--nula-ink-muted)]">
-            Calm, irregular-first rhythm math computed entirely on your device.
+            Personal diary math and symptom summaries computed locally on your device.
           </p>
         </div>
 
@@ -311,8 +312,8 @@ export function InsightsView() {
           </div>
           <h2 className="font-display text-2xl font-medium">Your rhythm starts gently</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-[var(--nula-ink-body)]">
-            Log a few days in Today — or load our realistic PCOS sample to explore irregular cycle
-            analytics and generate a sample Doctor Brief PDF right away.
+            Log a few days in Today — or load our sample dataset to explore cycle gap math and
+            generate a sample Doctor Brief PDF right away.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <motion.button
@@ -389,7 +390,7 @@ export function InsightsView() {
                 <div>
                   <h2 className="font-display text-lg font-medium">Cycle Rhythm</h2>
                   <p className="text-xs text-[var(--nula-ink-muted)]">
-                    Calmly notes stretches under 21d or over 35d
+                    Descriptive cycle-to-cycle day counts and spans
                   </p>
                 </div>
               </div>
@@ -419,14 +420,7 @@ export function InsightsView() {
                         ? 'bg-[var(--nula-peach-soft)] text-[var(--nula-peach-text)]'
                         : 'bg-[var(--nula-sage-soft)] text-[var(--nula-sage)]'
 
-                  const badgeLabel =
-                    cycle.irregularityLabel === 'ongoing'
-                      ? 'Current'
-                      : cycle.irregularityLabel === 'short'
-                        ? '< 21d stretch'
-                        : cycle.irregularityLabel === 'long'
-                          ? '> 35d stretch'
-                          : '21–35d'
+                  const badgeLabel = formatCycleSpanLabel(cycle.irregularityLabel)
 
                   return (
                     <button

@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import {
   Check,
   CheckCircle2,
+  Download,
   Droplets,
   Flame,
   Heart,
@@ -10,11 +11,14 @@ import {
   Pill,
   Plus,
   RefreshCw,
+  Share,
   ShieldCheck,
+  Smartphone,
   Sparkles,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNula } from '../context/useNula'
+import { shareOrDownloadBackup } from '../lib/backup'
 import { getCycleDayInfo, getGentleCycleStatus } from '../lib/cycles'
 import {
   formatDisplayDate,
@@ -25,6 +29,7 @@ import {
   getRecentDateKeys,
   todayKey,
 } from '../lib/dates'
+import { isIosDevice, isStandaloneMode } from '../lib/platform'
 import {
   DEFAULT_SUPPLEMENTS,
   DEFAULT_SYMPTOMS,
@@ -77,6 +82,10 @@ export function TodayView() {
     checkInLog,
     addCustomSymptom,
     addCustomSupplement,
+    canPromptInstall,
+    promptInstallApp,
+    dismissSafeCard,
+    showToast,
   } = useNula()
 
   const today = todayKey()
@@ -93,6 +102,31 @@ export function TodayView() {
   const [showSupplementInput, setShowSupplementInput] = useState(false)
   const [orbOpenDate, setOrbOpenDate] = useState<string | null>(null)
   const [checkingIn, setCheckingIn] = useState(false)
+  const [showIosGuide, setShowIosGuide] = useState(false)
+  const [savingBackup, setSavingBackup] = useState(false)
+
+  const isIos = useMemo(() => isIosDevice(), [])
+  const standalone = useMemo(() => isStandaloneMode(), [])
+  const hasRealCheckIn = useMemo(
+    () => logs.some((l) => Boolean(l.checkedInAt) && !l.isDemo),
+    [logs],
+  )
+  const showKeepSafeCard = !standalone && !settings.dismissedSafeCard && hasRealCheckIn
+
+  const handleBackupCopy = async () => {
+    if (savingBackup) return
+    setSavingBackup(true)
+    try {
+      const outcome = await shareOrDownloadBackup(logs, settings)
+      if (outcome === 'shared') {
+        showToast('Backup copy shared safely', 'sage')
+      } else if (outcome === 'downloaded') {
+        showToast('Backup JSON downloaded safely', 'sage')
+      }
+    } finally {
+      setSavingBackup(false)
+    }
+  }
 
   const dateStripRef = useRef<HTMLDivElement | null>(null)
   const datePillRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
@@ -806,6 +840,106 @@ export function TodayView() {
           </AnimatePresence>
         </motion.button>
       </motion.section>
+
+      {/* Post-Check-In "Keep Your Diary Safe" Card (never interrupts visit #1) */}
+      <AnimatePresence>
+        {showKeepSafeCard && (
+          <motion.section
+            key="keep-safe-card"
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className="nula-card rounded-3xl border-[var(--nula-border)] p-5 sm:p-6"
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--nula-accent-soft)] text-[var(--nula-berry)]">
+                <Smartphone className="h-4.5 w-4.5" />
+              </span>
+              <div className="flex-1">
+                <h2 className="font-display text-lg font-medium">Keep Your Diary Safe</h2>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--nula-ink-body)]">
+                  Your diary lives only on this phone — add it to your Home Screen so your browser
+                  never clears it, or keep a backup copy.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {canPromptInstall ? (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => void promptInstallApp()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nula-accent)] px-4 py-2 text-xs font-semibold text-[var(--nula-accent-text)] shadow-[var(--nula-shadow-soft)]"
+                >
+                  <Smartphone className="h-3.5 w-3.5" />
+                  Install Nula App
+                </motion.button>
+              ) : (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => setShowIosGuide((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--nula-accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--nula-berry)]"
+                >
+                  <Share className="h-3.5 w-3.5" />
+                  How to Add to Home Screen
+                </motion.button>
+              )}
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                disabled={savingBackup}
+                onClick={() => void handleBackupCopy()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--nula-border)] bg-[var(--nula-surface-elevated)] px-4 py-2 text-xs font-semibold text-[var(--nula-ink)]"
+              >
+                <Download className="h-3.5 w-3.5 text-[var(--nula-accent)]" />
+                {isIos ? 'Save Copy to Files / iCloud' : 'Save Backup Copy'}
+              </motion.button>
+
+              <button
+                type="button"
+                onClick={() => void dismissSafeCard()}
+                className="ml-auto px-2.5 py-2 text-xs font-medium text-[var(--nula-ink-muted)] hover:text-[var(--nula-ink)]"
+              >
+                Got it
+              </button>
+            </div>
+
+            <AnimatePresence initial={false}>
+              {showIosGuide && !canPromptInstall && (
+                <motion.ol
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="mt-3 flex flex-col gap-1.5 overflow-hidden rounded-2xl bg-[var(--nula-surface-soft)] px-4 py-3 text-xs font-medium text-[var(--nula-ink)]"
+                >
+                  <li className="flex items-center gap-2">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--nula-accent-soft)] font-mono text-[10px] text-[var(--nula-berry)]">
+                      1
+                    </span>
+                    <span>
+                      Tap <strong>Share</strong>{' '}
+                      <Share className="inline h-3.5 w-3.5 text-[var(--nula-accent)]" /> at the
+                      bottom of your browser
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--nula-accent-soft)] font-mono text-[10px] text-[var(--nula-berry)]">
+                      2
+                    </span>
+                    <span>
+                      Tap <strong>&ldquo;Add to Home Screen&rdquo;</strong>
+                    </span>
+                  </li>
+                </motion.ol>
+              )}
+            </AnimatePresence>
+          </motion.section>
+        )}
+      </AnimatePresence>
     </motion.div>
   )
 }

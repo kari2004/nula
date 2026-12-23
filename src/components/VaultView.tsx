@@ -12,25 +12,12 @@ import {
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useNula } from '../context/useNula'
-import { parseBackupJson, serializeBackup } from '../lib/backup'
-import { todayKey } from '../lib/dates'
+import { parseBackupJson, shareOrDownloadBackup } from '../lib/backup'
 import { formatBytes } from '../lib/db'
 import { createPinConfig } from '../lib/pin'
+import { isNonStandaloneIosSafari } from '../lib/platform'
 import type { BackupParseResult } from '../lib/backup'
 import { PinKeypad } from './PinLockOverlay'
-
-function detectNonStandaloneIosSafari(): boolean {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
-  const ua = navigator.userAgent
-  const isIos =
-    /iPad|iPhone|iPod/.test(ua) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua)
-  const isStandalone =
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  return isIos && isSafari && !isStandalone
-}
 
 export function VaultView() {
   const {
@@ -55,20 +42,15 @@ export function VaultView() {
   )
 
   const demoCount = useMemo(() => logs.filter((l) => l.isDemo).length, [logs])
-  const showIosGuard = useMemo(() => detectNonStandaloneIosSafari(), [])
+  const showIosGuard = useMemo(() => isNonStandaloneIosSafari(), [])
 
-  const handleDownloadBackup = () => {
-    const json = serializeBackup(logs, settings)
-    const blob = new Blob([json], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `nula-vault-backup-${todayKey()}.json`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1200)
-    showToast('Backup JSON downloaded safely', 'sage')
+  const handleDownloadBackup = async () => {
+    const outcome = await shareOrDownloadBackup(logs, settings)
+    if (outcome === 'shared') {
+      showToast('Backup copy shared safely', 'sage')
+    } else if (outcome === 'downloaded') {
+      showToast('Backup JSON downloaded safely', 'sage')
+    }
   }
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -208,7 +190,7 @@ export function VaultView() {
           <div>
             <h2 className="font-display text-lg font-medium">Explore with Demo Data</h2>
             <p className="text-xs text-[var(--nula-ink-muted)]">
-              Realistic 128-day PCOS sample with 3 irregular gaps (44d, 29d, 51d)
+              Realistic 128-day sample dataset with 3 cycle spans (44d, 29d, 51d)
             </p>
           </div>
         </div>
@@ -331,7 +313,7 @@ export function VaultView() {
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
-            onClick={handleDownloadBackup}
+            onClick={() => void handleDownloadBackup()}
             className="inline-flex items-center gap-2 rounded-full border border-[var(--nula-border)] bg-[var(--nula-surface-elevated)] px-4 py-2.5 text-xs font-semibold text-[var(--nula-ink)]"
           >
             <Download className="h-3.5 w-3.5 text-[var(--nula-accent)]" />

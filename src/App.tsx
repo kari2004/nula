@@ -9,7 +9,9 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
+  X,
 } from 'lucide-react'
+import { useMemo } from 'react'
 import { DoctorBriefView } from './components/DoctorBriefView'
 import { InsightsView } from './components/InsightsView'
 import { PinLockOverlay } from './components/PinLockOverlay'
@@ -17,6 +19,7 @@ import { TodayView } from './components/TodayView'
 import { VaultView } from './components/VaultView'
 import { NulaProvider } from './context/NulaContext'
 import { useNula } from './context/useNula'
+import { isInAppBrowser } from './lib/platform'
 import type { NavTab } from './types/nula'
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Sparkles }> = [
@@ -40,7 +43,14 @@ function NulaShell() {
     lockNow,
     toast,
     dismissToast,
+    dismissInAppBanner,
   } = useNula()
+
+  const inAppWebview = useMemo(
+    () => typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent),
+    [],
+  )
+  const showInAppBanner = ready && inAppWebview && !settings.dismissedInAppBanner
 
   const toggleTheme = () => {
     void setTheme(settings.theme === 'dark' ? 'light' : 'dark')
@@ -57,6 +67,32 @@ function NulaShell() {
 
       {/* Main Centered Studio */}
       <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 pt-3 pb-36 sm:px-6 sm:pt-5 sm:pb-36">
+        {/* Slim In-App Browser Banner (shown only inside webviews) */}
+        <AnimatePresence>
+          {showInAppBanner && (
+            <motion.div
+              key="in-app-banner"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-[var(--nula-border)] bg-[var(--nula-accent-soft)] px-3.5 py-2 text-[11px] leading-snug font-medium text-[var(--nula-ink)] shadow-[var(--nula-shadow-soft)]"
+            >
+              <span>
+                Opened in an in-app browser — tap <strong>•••</strong> →{' '}
+                <strong>Open in Safari/Chrome</strong> so your phone keeps your diary.
+              </span>
+              <button
+                type="button"
+                onClick={() => void dismissInAppBanner()}
+                aria-label="Dismiss in-app browser notice"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--nula-ink-muted)] transition hover:bg-white/60 hover:text-[var(--nula-ink)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Serene Top Header */}
         <header className="mb-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">

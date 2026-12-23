@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../../types/nula'
 import type { DailyLog } from '../../types/nula'
-import { parseBackupJson, serializeBackup } from '../backup'
+import { parseBackupJson, serializeBackup, shareOrDownloadBackup } from '../backup'
 
 describe('JSON backup validation', () => {
   it('round-trips a valid backup cleanly and preserves rememberOnDevice headers only', () => {
@@ -87,5 +87,67 @@ describe('JSON backup validation', () => {
     expect(result.logs[0].fatigue).toBe(0)
     expect(result.logs[0].symptoms).toEqual(['Bloating'])
     expect(result.logs[0].checkedInAt).toBeUndefined()
+  })
+
+  it('uses native share when supported and never downloads on AbortError cancel', async () => {
+    let downloadCalls = 0
+    let shareCalls = 0
+
+    // Case 1: Native share succeeds
+    const sharedOutcome = await shareOrDownloadBackup(
+      [],
+      DEFAULT_SETTINGS,
+      'nula-test.json',
+      {
+        canShare: () => true,
+        share: async () => {
+          shareCalls++
+        },
+        downloadFile: () => {
+          downloadCalls++
+        },
+      },
+    )
+    expect(sharedOutcome).toBe('shared')
+    expect(shareCalls).toBe(1)
+    expect(downloadCalls).toBe(0)
+
+    // Case 2: User cancels share sheet (AbortError) -> no download fallback
+    const abortErr = new Error('User cancelled share')
+    abortErr.name = 'AbortError'
+    const cancelledOutcome = await shareOrDownloadBackup(
+      [],
+      DEFAULT_SETTINGS,
+      'nula-test.json',
+      {
+        canShare: () => true,
+        share: async () => {
+          throw abortErr
+        },
+        downloadFile: () => {
+          downloadCalls++
+        },
+      },
+    )
+    expect(cancelledOutcome).toBe('cancelled')
+    expect(downloadCalls).toBe(0)
+
+    // Case 3: canShare is false -> falls back cleanly to standard file download
+    const downloadedOutcome = await shareOrDownloadBackup(
+      [],
+      DEFAULT_SETTINGS,
+      'nula-test.json',
+      {
+        canShare: () => false,
+        share: async () => {
+          shareCalls++
+        },
+        downloadFile: () => {
+          downloadCalls++
+        },
+      },
+    )
+    expect(downloadedOutcome).toBe('downloaded')
+    expect(downloadCalls).toBe(1)
   })
 })

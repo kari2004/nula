@@ -8,7 +8,7 @@ import type {
   PatientHeader,
   ThemeMode,
 } from '../types/nula'
-import { isValidDateKey } from './dates'
+import { isValidDateKey, todayKey } from './dates'
 
 const FLOW_SET = new Set<string>(FLOW_LEVELS)
 
@@ -81,6 +81,81 @@ export function buildBackupEnvelope(logs: DailyLog[], settings: AppSettings): Ba
 
 export function serializeBackup(logs: DailyLog[], settings: AppSettings): string {
   return JSON.stringify(buildBackupEnvelope(logs, settings), null, 2)
+}
+
+export type BackupShareOutcome = 'shared' | 'downloaded' | 'cancelled'
+
+export interface ShareBackupDeps {
+  canShare?: (data: { files: File[] }) => boolean
+  share?: (data: { files: File[]; title: string }) => Promise<void>
+  downloadFile?: (file: File) => void
+}
+
+function triggerFileDownload(file: File): void {
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = file.name
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1200)
+}
+
+function isAbortError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  return (error as { name?: unknown }).name === 'AbortError'
+}
+
+/**
+ * Exports a `.json` backup via native Web Share API when supported (`canShare`),
+ * ignores `AbortError` when the user cancels the share sheet (never double-downloading),
+ * and falls back cleanly to a standard file download otherwise.
+ */
+export async function shareOrDownloadBackup(
+  logs: DailyLog[],
+  settings: AppSettings,
+  filename: string = `nula-vault-backup-${todayKey()}.json`,
+  deps?: ShareBackupDeps,
+): Promise<BackupShareOutcome> {
+  const json = serializeBackup(logs, settings)
+  const file = new File([json], filename, { type: 'application/json' })
+
+  const nav =
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & {
+          canShare?: (data: { files: File[] }) => boolean
+          share?: (data: { files: File[]; title: string }) => Promise<void>
+        })
+      : undefined
+
+  const canShareFn = deps?.canShare ?? nav?.canShare?.bind(nav)
+  const shareFn = deps?.share ?? nav?.share?.bind(nav)
+  const downloadFn = deps?.downloadFile ?? triggerFileDownload
+
+  if (canShareFn && shareFn) {
+    let supported = false
+    try {
+      supported = Boolean(canShareFn({ files: [file] }))
+    } catch {
+      supported = false
+    }
+
+    if (supported) {
+      try {
+        await shareFn({ files: [file], title: 'Nula Diary Backup' })
+        return 'shared'
+      } catch (err) {
+        if (isAbortError(err)) {
+          return 'cancelled'
+        }
+        // Non-abort share error -> fall back cleanly to standard file download
+      }
+    }
+  }
+
+  downloadFn(file)
+  return 'downloaded'
 }
 
 export type BackupParseResult =
