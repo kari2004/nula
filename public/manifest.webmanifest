@@ -1,0 +1,19 @@
+{
+  "name": "Nula — Cycle & PCOS Sanctuary",
+  "short_name": "Nula",
+  "description": "A 100% local-first, zero-account Cycle & PCOS Symptom-to-Doctor Brief PWA.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#FFF1F5",
+  "background_color": "#FFF1F5",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
