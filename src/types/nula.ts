@@ -74,6 +74,7 @@ export interface DailyLog {
   symptoms: string[]
   supplements: string[]
   note: string
+  checkedInAt?: string
   isDemo?: boolean
   updatedAt: string
 }

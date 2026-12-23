@@ -15,7 +15,18 @@ describe('JSON backup validation', () => {
         symptoms: ['Pelvic Pain', 'Bloating'],
         supplements: ['Inositol'],
         note: 'Long afternoon flare.',
-        updatedAt: '2026-05-01T18:00:00.000Z',
+        checkedInAt: '2026-05-01T18:48:00.000Z',
+        updatedAt: '2026-05-01T18:48:00.000Z',
+      },
+      {
+        date: '2026-05-02',
+        flow: 'medium',
+        pain: 4,
+        fatigue: 4,
+        symptoms: [],
+        supplements: [],
+        note: 'Legacy entry without checkedInAt.',
+        updatedAt: '2026-05-02T12:00:00.000Z',
       },
     ]
 
@@ -28,8 +39,10 @@ describe('JSON backup validation', () => {
     const result = parseBackupJson(serialized)
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.logs).toHaveLength(1)
+    expect(result.logs).toHaveLength(2)
     expect(result.logs[0].date).toBe('2026-05-01')
+    expect(result.logs[0].checkedInAt).toBe('2026-05-01T18:48:00.000Z')
+    expect(result.logs[1].checkedInAt).toBeUndefined()
     expect(result.skippedCount).toBe(0)
     expect(result.settings.customSymptoms).toEqual(['Jaw Tension'])
     expect(result.settings.patientHeader).toBeNull()
@@ -59,6 +72,7 @@ describe('JSON backup validation', () => {
           pain: 19,
           fatigue: -4,
           symptoms: ['Bloating', 'Bloating', '  '],
+          checkedInAt: 'not-a-timestamp',
         },
       ],
     })
@@ -72,5 +86,6 @@ describe('JSON backup validation', () => {
     expect(result.logs[0].pain).toBe(10)
     expect(result.logs[0].fatigue).toBe(0)
     expect(result.logs[0].symptoms).toEqual(['Bloating'])
+    expect(result.logs[0].checkedInAt).toBeUndefined()
   })
 })

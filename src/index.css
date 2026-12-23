@@ -331,6 +331,27 @@ input[type="range"].nula-slider.nula-slider-peach::-moz-range-thumb {
   }
 }
 
+/* Subtle wake-up pulse ring for "Update Check-In" state */
+@keyframes nula-checkin-ring {
+  0%,
+  100% {
+    box-shadow: 0 12px 28px -10px rgba(224, 90, 136, 0.34), 0 0 0 0 rgba(224, 90, 136, 0.36);
+  }
+  50% {
+    box-shadow: 0 14px 32px -10px rgba(224, 90, 136, 0.42), 0 0 0 7px rgba(224, 90, 136, 0);
+  }
+}
+
+.nula-checkin-pulse {
+  animation: nula-checkin-ring 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nula-checkin-pulse {
+    animation: none !important;
+  }
+}
+
 /* Paper preview stays print-white even in Night Comfort mode */
 .nula-paper-preview {
   background: #ffffff;

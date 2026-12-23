@@ -171,13 +171,18 @@ export function NulaProvider({ children }: { children: ReactNode }) {
       setLogs((prev) => {
         const idx = prev.findIndex((l) => l.date === date)
         const base = idx >= 0 ? prev[idx] : makeEmptyDraft(date)
+        const nowMs = Date.now()
+        const prevCheckedMs = base.checkedInAt ? Date.parse(base.checkedInAt) : 0
+        const updatedAt = new Date(
+          prevCheckedMs > 0 && nowMs <= prevCheckedMs ? prevCheckedMs + 1 : nowMs,
+        ).toISOString()
         const updated: DailyLog = {
           ...base,
           ...patch,
           date,
           // Editing a demo entry turns it into a personal entry so clearing demo keeps user edits
           isDemo: patch.isDemo !== undefined ? patch.isDemo : false,
-          updatedAt: new Date().toISOString(),
+          updatedAt,
         }
         nextLog = updated
 
@@ -222,6 +227,57 @@ export function NulaProvider({ children }: { children: ReactNode }) {
       saveTimersRef.current.set(date, timerId)
     },
     [],
+  )
+
+  const checkInLog = useCallback(
+    async (date: string): Promise<DailyLog> => {
+      const prevTimer = saveTimersRef.current.get(date)
+      if (prevTimer) {
+        window.clearTimeout(prevTimer)
+        saveTimersRef.current.delete(date)
+      }
+
+      setSaveStatus('saving')
+      const nowIso = new Date().toISOString()
+      const existing = logsByDate.get(date) ?? makeEmptyDraft(date)
+      const isUpdate = Boolean(existing.checkedInAt)
+      const saved: DailyLog = {
+        ...existing,
+        date,
+        checkedInAt: nowIso,
+        updatedAt: nowIso,
+        isDemo: false,
+      }
+
+      setLogs((prev) => {
+        const idx = prev.findIndex((l) => l.date === date)
+        if (idx >= 0) {
+          const copy = [...prev]
+          copy[idx] = saved
+          return copy
+        }
+        return [...prev, saved].sort((a, b) => a.date.localeCompare(b.date))
+      })
+
+      try {
+        await putLog(saved)
+        setSaveStatus('saved')
+        if (savedIdleTimerRef.current) window.clearTimeout(savedIdleTimerRef.current)
+        savedIdleTimerRef.current = window.setTimeout(() => setSaveStatus('idle'), 2600)
+        showToast(
+          isUpdate
+            ? 'Check-in updated safely on your device'
+            : 'Check-in saved on your device — take it easy',
+          'sage',
+        )
+      } catch {
+        setSaveStatus('idle')
+        showToast('Could not save right now — please try again.', 'peach')
+      }
+
+      return saved
+    },
+    [logsByDate, showToast],
   )
 
   const setTheme = useCallback(async (theme: ThemeMode) => {
@@ -404,6 +460,7 @@ export function NulaProvider({ children }: { children: ReactNode }) {
       sessionPatientHeader,
       updatePatientHeader,
       upsertLog,
+      checkInLog,
       getLogOrDraft,
       setTheme,
       addCustomSymptom,
@@ -436,6 +493,7 @@ export function NulaProvider({ children }: { children: ReactNode }) {
       sessionPatientHeader,
       updatePatientHeader,
       upsertLog,
+      checkInLog,
       getLogOrDraft,
       setTheme,
       addCustomSymptom,

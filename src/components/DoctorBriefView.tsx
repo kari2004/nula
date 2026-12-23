@@ -125,7 +125,7 @@ export function DoctorBriefView() {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="flex flex-col gap-5 pb-6"
+      className="flex flex-col gap-5 pb-8"
     >
       {/* Header */}
       <div className="flex flex-col gap-3 px-1 sm:flex-row sm:items-end sm:justify-between">

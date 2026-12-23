@@ -1,20 +1,24 @@
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import {
   Check,
+  CheckCircle2,
   Droplets,
   Flame,
+  Heart,
   MoonStar,
   NotebookPen,
   Pill,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNula } from '../context/useNula'
 import { getCycleDayInfo, getGentleCycleStatus } from '../lib/cycles'
 import {
   formatDisplayDate,
+  formatTimeShort,
   formatWeekdayShort,
   getDayNumber,
   getGreeting,
@@ -70,6 +74,7 @@ export function TodayView() {
     saveStatus,
     getLogOrDraft,
     upsertLog,
+    checkInLog,
     addCustomSymptom,
     addCustomSupplement,
   } = useNula()
@@ -87,6 +92,64 @@ export function TodayView() {
   const [newSupplement, setNewSupplement] = useState('')
   const [showSupplementInput, setShowSupplementInput] = useState(false)
   const [orbOpenDate, setOrbOpenDate] = useState<string | null>(null)
+  const [checkingIn, setCheckingIn] = useState(false)
+
+  const dateStripRef = useRef<HTMLDivElement | null>(null)
+  const datePillRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+  const didScrollStripRef = useRef(false)
+
+  // Auto-scroll the 14-day horizontal date strip to keep the selected day (today) visible
+  useEffect(() => {
+    const strip = dateStripRef.current
+    const pill = datePillRefs.current.get(selectedDate)
+    if (!strip || !pill) return
+    const targetLeft = pill.offsetLeft - strip.clientWidth / 2 + pill.clientWidth / 2
+    const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth)
+    strip.scrollTo({
+      left: Math.min(maxScroll, Math.max(0, targetLeft)),
+      behavior: didScrollStripRef.current ? 'smooth' : 'auto',
+    })
+    didScrollStripRef.current = true
+  }, [selectedDate])
+
+  const checkInState: 'unsaved' | 'confirmed' | 'dirty' = useMemo(() => {
+    if (!draft.checkedInAt) return 'unsaved'
+    const checkedMs = Date.parse(draft.checkedInAt)
+    const updatedMs = Date.parse(draft.updatedAt)
+    if (!Number.isNaN(checkedMs) && !Number.isNaN(updatedMs) && updatedMs > checkedMs) {
+      return 'dirty'
+    }
+    return 'confirmed'
+  }, [draft.checkedInAt, draft.updatedAt])
+
+  const checkInTimeLabel = draft.checkedInAt ? formatTimeShort(draft.checkedInAt) : ''
+
+  const handleCheckIn = async () => {
+    if (checkingIn || checkInState === 'confirmed') return
+    setCheckingIn(true)
+    try {
+      await checkInLog(selectedDate)
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(12)
+      }
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (!prefersReduced) {
+        const { default: confetti } = await import('canvas-confetti')
+        void confetti({
+          particleCount: 44,
+          spread: 58,
+          startVelocity: 26,
+          scalar: 0.9,
+          origin: { y: 0.78 },
+          colors: ['#F59EBC', '#E05A88', '#FCE7F3', '#FFD6E5', '#E59A5C'],
+        })
+      }
+    } finally {
+      setCheckingIn(false)
+    }
+  }
 
   const isRoughDay = draft.pain >= 7 || draft.fatigue >= 7
   const orbExpanded = orbOpenDate === selectedDate
@@ -159,7 +222,7 @@ export function TodayView() {
       variants={containerVariants}
       initial="hidden"
       animate="show"
-      className="flex flex-col gap-5 pb-6"
+      className="flex flex-col gap-5 pb-8"
     >
       {/* Gentle Greeting + Date Header */}
       <motion.div variants={itemVariants} className="flex flex-col gap-1 px-1">
@@ -192,8 +255,9 @@ export function TodayView() {
 
       {/* Horizontal Date Pill Strip */}
       <motion.div
+        ref={dateStripRef}
         variants={itemVariants}
-        className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-1"
+        className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-1.5"
       >
         {recentDates.map((date) => {
           const isSelected = date === selectedDate
@@ -201,19 +265,33 @@ export function TodayView() {
           const hasBleed = log && FLOW_META[log.flow].isBleed
           const isFlare = log && log.pain >= 7
           const isSpot = log && log.flow === 'spotting'
+          const isCheckedIn = Boolean(log?.checkedInAt)
 
           return (
             <motion.button
               key={date}
+              ref={(node) => {
+                if (node) datePillRefs.current.set(date, node)
+                else datePillRefs.current.delete(date)
+              }}
               type="button"
               whileTap={{ scale: 0.94 }}
               onClick={() => setSelectedDate(date)}
-              className={`relative flex min-w-[52px] flex-col items-center rounded-2xl border px-2.5 py-2.5 transition ${
+              className={`relative flex min-w-[52px] shrink-0 flex-col items-center rounded-2xl border px-2.5 py-2.5 transition ${
                 isSelected
                   ? 'border-[var(--nula-accent)] bg-[var(--nula-accent)] text-[var(--nula-accent-text)] shadow-[var(--nula-shadow-soft)]'
                   : 'border-[var(--nula-border-soft)] bg-[var(--nula-surface)] text-[var(--nula-ink)] hover:border-[var(--nula-border)]'
               }`}
             >
+              {isCheckedIn && (
+                <span
+                  aria-label="Checked in"
+                  title="Checked in"
+                  className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-[var(--nula-surface-elevated)] bg-[var(--nula-sage)] text-white shadow-sm"
+                >
+                  <Check className="h-2.5 w-2.5 stroke-[3]" />
+                </span>
+              )}
               <span
                 className={`text-[10px] font-medium uppercase ${
                   isSelected ? 'opacity-85' : 'text-[var(--nula-ink-muted)]'
@@ -637,6 +715,96 @@ export function TodayView() {
           </span>
           <span className="font-mono">{draft.note.length}/2000</span>
         </div>
+      </motion.section>
+
+      {/* Primary Satisfying Check-In / Update Check-In CTA */}
+      <motion.section variants={itemVariants} className="pt-1">
+        <motion.button
+          type="button"
+          whileTap={checkInState === 'confirmed' ? undefined : { scale: 0.97 }}
+          transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+          disabled={checkingIn || checkInState === 'confirmed'}
+          onClick={() => void handleCheckIn()}
+          aria-live="polite"
+          className={`relative flex w-full flex-col items-center justify-center rounded-3xl px-6 py-4 text-center transition-all ${
+            checkInState === 'confirmed'
+              ? 'cursor-default border border-[var(--nula-sage)]/45 bg-[var(--nula-sage-soft)] text-[var(--nula-ink)] shadow-[var(--nula-shadow-soft)]'
+              : checkInState === 'dirty'
+                ? 'nula-checkin-pulse bg-[var(--nula-accent)] text-[var(--nula-accent-text)] shadow-[var(--nula-shadow)]'
+                : 'bg-[var(--nula-accent)] text-[var(--nula-accent-text)] shadow-[var(--nula-shadow)] hover:brightness-[1.03]'
+          }`}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            {checkInState === 'confirmed' ? (
+              <motion.div
+                key="confirmed"
+                initial={{ opacity: 0, scale: 0.88, y: 4 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.92, y: -4 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                className="flex flex-col items-center gap-0.5"
+              >
+                <span className="inline-flex items-center gap-2 text-base font-semibold tracking-tight text-[var(--nula-ink)]">
+                  <motion.span
+                    initial={{ scale: 0.5, rotate: -18 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--nula-sage)] text-white"
+                  >
+                    <Check className="h-3.5 w-3.5 stroke-[2.8]" />
+                  </motion.span>
+                  Checked in
+                </span>
+                <span className="text-[11px] font-medium text-[var(--nula-ink-muted)]">
+                  Saved safely on your device
+                  {checkInTimeLabel ? ` • ${checkInTimeLabel}` : ''}
+                </span>
+              </motion.div>
+            ) : checkInState === 'dirty' ? (
+              <motion.div
+                key="dirty"
+                initial={{ opacity: 0, scale: 0.92, y: 4 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.92, y: -4 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+                className="flex flex-col items-center gap-0.5"
+              >
+                <span className="inline-flex items-center gap-2 text-base font-semibold tracking-tight">
+                  <RefreshCw className="h-4 w-4" />
+                  {checkingIn ? 'Updating…' : 'Update Check-In'}
+                </span>
+                <span className="text-[11px] font-medium opacity-85">
+                  You made edits since {checkInTimeLabel || 'your last check-in'}
+                </span>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="unsaved"
+                initial={{ opacity: 0, scale: 0.92, y: 4 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.92, y: -4 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+                className="flex flex-col items-center gap-0.5"
+              >
+                <span className="inline-flex items-center gap-2 text-base font-semibold tracking-tight">
+                  {checkingIn ? (
+                    <CheckCircle2 className="h-4 w-4" />
+                  ) : (
+                    <Heart className="h-4 w-4 fill-current/25" />
+                  )}
+                  {checkingIn
+                    ? 'Saving check-in…'
+                    : selectedDate === today
+                      ? "Save Today's Check-In"
+                      : 'Save Check-In'}
+                </span>
+                <span className="text-[11px] font-medium opacity-85">
+                  Auto-saved as you type • Tap to seal this check-in
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.button>
       </motion.section>
     </motion.div>
   )

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DailyLog } from '../../types/nula'
-import { computePatternSummary } from '../analytics'
+import { computePatternSummary, hasMeaningfulLog } from '../analytics'
 
 function makeLog(date: string, overrides: Partial<DailyLog> = {}): DailyLog {
   return {
@@ -85,5 +85,12 @@ describe('analytics engine', () => {
       totalPreBleedDays: 2,
       percentage: 100,
     })
+  })
+
+  it('treats a calm day with checkedInAt timestamp as a meaningful log', () => {
+    expect(hasMeaningfulLog(makeLog('2026-05-01'))).toBe(false)
+    expect(
+      hasMeaningfulLog(makeLog('2026-05-01', { checkedInAt: '2026-05-01T18:48:00.000Z' })),
+    ).toBe(true)
   })
 })

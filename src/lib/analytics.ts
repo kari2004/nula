@@ -24,7 +24,8 @@ export function hasMeaningfulLog(log: DailyLog): boolean {
     log.fatigue > 0 ||
     log.symptoms.length > 0 ||
     log.supplements.length > 0 ||
-    log.note.trim().length > 0
+    log.note.trim().length > 0 ||
+    Boolean(log.checkedInAt)
   )
 }
 

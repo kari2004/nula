@@ -56,7 +56,7 @@ function NulaShell() {
       </div>
 
       {/* Main Centered Studio */}
-      <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 pt-3 pb-28 sm:px-6 sm:pt-5">
+      <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 pt-3 pb-36 sm:px-6 sm:pt-5 sm:pb-36">
         {/* Serene Top Header */}
         <header className="mb-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">

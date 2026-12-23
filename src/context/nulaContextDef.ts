@@ -40,6 +40,7 @@ export interface NulaContextValue {
   sessionPatientHeader: PatientHeader
   updatePatientHeader: (header: PatientHeader) => Promise<void>
   upsertLog: (date: string, patch: Partial<Omit<DailyLog, 'date' | 'updatedAt'>>) => void
+  checkInLog: (date: string) => Promise<DailyLog>
   getLogOrDraft: (date: string) => DailyLog
   setTheme: (theme: ThemeMode) => Promise<void>
   addCustomSymptom: (label: string) => Promise<void>

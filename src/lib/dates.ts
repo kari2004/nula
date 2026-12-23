@@ -87,3 +87,9 @@ export function getGreeting(hour: number = new Date().getHours()): string {
 export function isIsoDateInRange(date: string, start: string, end: string): boolean {
   return date >= start && date <= end
 }
+
+export function formatTimeShort(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+}

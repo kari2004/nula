@@ -138,6 +138,12 @@ export function parseBackupJson(raw: string): BackupParseResult {
     const isCycleStart =
       typeof rec.isCycleStart === 'boolean' ? rec.isCycleStart : undefined
     const note = typeof rec.note === 'string' ? rec.note.slice(0, 2000) : ''
+    const checkedInAt =
+      typeof rec.checkedInAt === 'string' &&
+      rec.checkedInAt.trim().length > 0 &&
+      !Number.isNaN(Date.parse(rec.checkedInAt))
+        ? rec.checkedInAt
+        : undefined
     const updatedAt =
       typeof rec.updatedAt === 'string' && rec.updatedAt.length > 0
         ? rec.updatedAt
@@ -152,6 +158,7 @@ export function parseBackupJson(raw: string): BackupParseResult {
       symptoms: sanitizeStringArray(rec.symptoms),
       supplements: sanitizeStringArray(rec.supplements),
       note,
+      ...(checkedInAt !== undefined ? { checkedInAt } : {}),
       ...(rec.isDemo === true ? { isDemo: true } : {}),
       updatedAt,
     })
